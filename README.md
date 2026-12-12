@@ -4,15 +4,12 @@ Desarrollo de Aplicaciones Móviles II · CIBERTEC
 
 App iOS (SwiftUI, iOS 17+) con MVVM que consulta ejercicios por categoría en la API pública de **wger** y permite armar una rutina personal sincronizada en tiempo real con **Cloud Firestore**.
 
-## Integrantes · Equipo N
+## Integrantes
 
 | Código | Apellidos y nombres |
 |---|---|
-| | |
-| | |
-| | |
-| | |
-| | |
+| I2023306660 | Neyra Jurado, Benjamín Israel |
+| i202505418 | Duani, Italo André |
 
 ## Funcionalidades
 
