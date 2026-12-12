@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Colección routine (P05)
+    match /routine/{itemId} {
+      // Lectura para todos (Mi rutina usa addSnapshotListener).
+      allow read: if true;
+
+      // Creación solo con los campos del modelo RoutineItem y con sus tipos.
+      allow create: if isValidRoutineItem(request.resource.data);
+
+      // No se permite editar ni borrar.
+      allow update, delete: if false;
+    }
+
+    // Todo lo demás queda bloqueado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidRoutineItem(data) {
+      return data.keys().hasAll(['exerciseId', 'name', 'category', 'addedAt'])
+        && data.keys().hasOnly(['exerciseId', 'name', 'category', 'imageURL', 'addedAt'])
+        && data.exerciseId is int
+        && data.name is string && data.name.size() > 0
+        && data.category is string && data.category.size() > 0
+        && data.addedAt is timestamp
+        && (!('imageURL' in data) || data.imageURL == null || data.imageURL is string);
+    }
+  }
+}
