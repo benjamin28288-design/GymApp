@@ -1,0 +1,142 @@
+name: iOS build & UI test (Mac en la nube)
+
+on:
+  push:
+    branches: [ci]
+    paths-ignore: ['ci-results/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versiones
+        run: |
+          mkdir -p ci-results
+          { sw_vers; xcodebuild -version; } | tee ci-results/00_versions.txt
+
+      - name: Elegir simulador iPhone
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          rts = sorted([k for k in d if "iOS" in k], key=lambda k: [int(x) for x in k.split("iOS-")[1].split("-")], reverse=True)
+          for rt in rts:
+              devs = [x for x in d[rt] if x["name"].startswith("iPhone")]
+              pref = [x for x in devs if x["name"] == "iPhone 16"] or devs
+              if pref:
+                  print(pref[0]["udid"]); print(rt + " " + pref[0]["name"], file=sys.stderr); break
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$UDID" | tee -a ci-results/00_versions.txt
+
+      # 1) Compila el proyecto real GymApp.xcodeproj tal como se entrega (⌘B)
+      - name: Compilar GymApp.xcodeproj (proyecto real)
+        run: |
+          set -o pipefail
+          xcodebuild -project GymApp.xcodeproj -scheme GymApp -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            -clonedSourcePackagesDirPath spm CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -E "^.*(GymApp/GymApp/).*(error|warning):" build.log | sort -u > ci-results/01_build_issues.txt || true
+          tail -5 build.log > ci-results/01_build_result.txt
+          grep -q "BUILD SUCCEEDED" build.log
+
+      # 2) Ejecuta la app (⌘R) y comprueba que no se cierra
+      - name: Ejecutar en el simulador
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GymApp.app
+          xcrun simctl launch "$UDID" pe.edu.cibertec.GymApp | tee ci-results/02_launch.txt
+          sleep 30
+          xcrun simctl io "$UDID" screenshot ci-results/02_app_abierta_proyecto_real.png
+          if xcrun simctl spawn "$UDID" launchctl list | grep -q "pe.edu.cibertec.GymApp"; then
+            echo "La app sigue abierta tras 30 s: OK" | tee -a ci-results/02_launch.txt
+          else
+            echo "La app NO está corriendo (posible cierre)" | tee -a ci-results/02_launch.txt; exit 1
+          fi
+          xcrun simctl terminate "$UDID" pe.edu.cibertec.GymApp || true
+          xcrun simctl uninstall "$UDID" pe.edu.cibertec.GymApp || true
+
+      # 3) UI tests: recorren error/Reintentar, grid, detalle, guardar, Mi rutina
+      - name: Generar proyecto de pruebas (XcodeGen)
+        run: |
+          brew install xcodegen
+          cd ci && xcodegen generate
+
+      - name: Bloquear wger.de para probar el estado de error
+        run: |
+          echo "127.0.0.1 wger.de" | sudo tee -a /etc/hosts
+          echo "::1 wger.de" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          rm -rf /tmp/gymapp-shots /tmp/gymapp-unblocked
+          nohup bash -c '
+            for i in $(seq 1 2400); do
+              if [ -f /tmp/gymapp-shots/E1_error_reintentar.png ] || [ $i -ge 1800 ]; then
+                sudo sed -i "" "/wger.de/d" /etc/hosts
+                sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+                touch /tmp/gymapp-unblocked; echo "desbloqueado en $i s"; exit 0
+              fi
+              sleep 1
+            done' > /tmp/unblock.log 2>&1 &
+
+      - name: Ejecutar UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project ci/GymAppCI.xcodeproj -scheme GymAppCI \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build-ci \
+            -clonedSourcePackagesDirPath spm -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|TEST" || true
+          grep -E "Test Case|Executed|\*\* TEST|error:|XCTAssert" test.log > ci-results/03_ui_tests.txt || true
+          cat /tmp/unblock.log >> ci-results/03_ui_tests.txt || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" test.log
+
+      # 4) Verifica Firestore y las reglas con la API REST
+      - name: Verificar Firestore y reglas
+        if: always()
+        run: |
+          KEY=$(/usr/libexec/PlistBuddy -c "Print :API_KEY" GymApp/GoogleService-Info.plist)
+          BASE="https://firestore.googleapis.com/v1/projects/gymapp-ef/databases/(default)/documents"
+          OUT=ci-results/04_firestore_rules.txt
+          curl -s "$BASE/routine?key=$KEY" -o ci-results/04_routine_documents.json
+          echo "Documentos en routine:" > $OUT
+          python3 -c "
+          import json
+          d = json.load(open('ci-results/04_routine_documents.json'))
+          docs = d.get('documents', [])
+          print(len(docs))
+          for x in docs:
+              f = x['fields']; print(' -', x['name'].split('/')[-1], f.get('exerciseId'), f.get('name'), f.get('addedAt'), sorted(f))
+          " >> $OUT
+          DOC=$(python3 -c "import json;d=json.load(open('ci-results/04_routine_documents.json'));print(d.get('documents',[{'name':'x/none'}])[0]['name'].split('/')[-1])")
+          code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
+          echo "Leer routine (esperado 200): $(code "$BASE/routine?key=$KEY")" >> $OUT
+          echo "Editar documento (esperado 403): $(code -X PATCH "$BASE/routine/$DOC?key=$KEY&updateMask.fieldPaths=name" -H 'Content-Type: application/json' -d '{"fields":{"name":{"stringValue":"hack"}}}')" >> $OUT
+          echo "Borrar documento (esperado 403): $(code -X DELETE "$BASE/routine/$DOC?key=$KEY")" >> $OUT
+          echo "Crear con campo extra (esperado 403): $(code -X POST "$BASE/routine?key=$KEY" -H 'Content-Type: application/json' -d '{"fields":{"exerciseId":{"integerValue":"1"},"name":{"stringValue":"x"},"category":{"stringValue":"x"},"addedAt":{"timestampValue":"2026-01-01T00:00:00Z"},"hack":{"booleanValue":true}}}')" >> $OUT
+          echo "Crear sin addedAt (esperado 403): $(code -X POST "$BASE/routine?key=$KEY" -H 'Content-Type: application/json' -d '{"fields":{"exerciseId":{"integerValue":"1"},"name":{"stringValue":"x"},"category":{"stringValue":"x"}}}')" >> $OUT
+          echo "Crear exerciseId como texto (esperado 403): $(code -X POST "$BASE/routine?key=$KEY" -H 'Content-Type: application/json' -d '{"fields":{"exerciseId":{"stringValue":"1"},"name":{"stringValue":"x"},"category":{"stringValue":"x"},"addedAt":{"timestampValue":"2026-01-01T00:00:00Z"}}}')" >> $OUT
+          echo "Escribir en otra colección (esperado 403): $(code -X POST "$BASE/otra?key=$KEY" -H 'Content-Type: application/json' -d '{"fields":{"a":{"stringValue":"x"}}}')" >> $OUT
+          cat $OUT
+
+      - name: Guardar resultados en la rama ci
+        if: always()
+        run: |
+          cp /tmp/gymapp-shots/*.png ci-results/ 2>/dev/null || true
+          cp build.log ci-results/build_full.log 2>/dev/null || true
+          cp test.log ci-results/test_full.log 2>/dev/null || true
+          echo "run: ${{ github.run_id }} sha: ${{ github.sha }}" > ci-results/RUN.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f ci-results
+          git commit -m "Resultados CI ${{ github.run_id }} [skip ci]" || exit 0
+          git pull --rebase origin ci || true
+          git push origin HEAD:ci
