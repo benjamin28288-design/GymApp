@@ -68,13 +68,23 @@ struct ExercisesView: View {
         }
     }
 
+    // Bonus: menú «Categoría: Pecho ▾» para cambiar de categoría y recargar.
     private var categoryPicker: some View {
-        Picker("Categoría", selection: $viewModel.selectedCategory) {
-            ForEach(ExerciseCategory.allCases) { category in
-                Text(category.title).tag(category)
+        Menu {
+            Picker("Categoría", selection: $viewModel.selectedCategory) {
+                ForEach(ExerciseCategory.allCases) { category in
+                    Text(category.title).tag(category)
+                }
             }
+        } label: {
+            HStack(spacing: 2) {
+                Text("Categoría:")
+                Text(viewModel.selectedCategory.title).bold()
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+            }
+            .font(.footnote)
         }
-        .pickerStyle(.menu)
     }
 }
 

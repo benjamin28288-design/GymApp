@@ -28,7 +28,7 @@ struct RoutineRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ExerciseImageView(url: item.imageURL.flatMap(URL.init(string:)), cornerRadius: 8)
+            ExerciseImageView(url: item.imageURL.flatMap { URL(string: $0) }, cornerRadius: 8)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
