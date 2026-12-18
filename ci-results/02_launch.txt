@@ -1,0 +1,2 @@
+pe.edu.cibertec.GymApp: 8855
+La app sigue abierta tras 30 s: OK

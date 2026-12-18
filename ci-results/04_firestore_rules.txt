@@ -1,5 +1,6 @@
 Documentos en routine:
-0
+1
+ - FUGji8KLtmrJNafTwd8F {'integerValue': '57'} {'stringValue': 'Caminata del Oso'} {'timestampValue': '2026-12-18T19:38:30.284021Z'} ['addedAt', 'category', 'exerciseId', 'name']
 Leer routine (esperado 200): 200
 Editar documento (esperado 403): 403
 Borrar documento (esperado 403): 403

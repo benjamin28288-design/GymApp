@@ -1,1 +1,23 @@
-{}
+{
+  "documents": [
+    {
+      "name": "projects/gymapp-ef/databases/(default)/documents/routine/FUGji8KLtmrJNafTwd8F",
+      "fields": {
+        "exerciseId": {
+          "integerValue": "57"
+        },
+        "name": {
+          "stringValue": "Caminata del Oso"
+        },
+        "addedAt": {
+          "timestampValue": "2026-12-18T19:38:30.284021Z"
+        },
+        "category": {
+          "stringValue": "Pecho"
+        }
+      },
+      "createTime": "2026-12-18T19:38:30.679874Z",
+      "updateTime": "2026-12-18T19:38:30.679874Z"
+    }
+  ]
+}

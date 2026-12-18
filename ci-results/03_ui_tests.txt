@@ -1,0 +1,12 @@
+Test Case '-[GymAppUITests.GymAppUITests test1_ErrorRetryAndEmptyRoutine]' started.
+/Users/runner/work/GymApp/GymApp/ci/UITests/GymAppUITests.swift:53: error: -[GymAppUITests.GymAppUITests test1_ErrorRetryAndEmptyRoutine] : Failed to tap "Reintentar" Button: No matches found for Elements matching predicate '"Reintentar" IN identifiers' from input {(
+Test Case '-[GymAppUITests.GymAppUITests test1_ErrorRetryAndEmptyRoutine]' failed (28.045 seconds).
+Test Case '-[GymAppUITests.GymAppUITests test2_DetailSaveAndRealtimeRoutine]' started.
+Test Case '-[GymAppUITests.GymAppUITests test2_DetailSaveAndRealtimeRoutine]' passed (44.959 seconds).
+Test Case '-[GymAppUITests.GymAppUITests test3_NoDuplicatesAfterRelaunch]' started.
+Test Case '-[GymAppUITests.GymAppUITests test3_NoDuplicatesAfterRelaunch]' passed (38.406 seconds).
+	 Executed 3 tests, with 1 failure (0 unexpected) in 111.411 (111.413) seconds
+	 Executed 3 tests, with 1 failure (0 unexpected) in 111.411 (111.414) seconds
+	 Executed 3 tests, with 1 failure (0 unexpected) in 111.411 (111.416) seconds
+** TEST FAILED **
+desbloqueado en 160 s
