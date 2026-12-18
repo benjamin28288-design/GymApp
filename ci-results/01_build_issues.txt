@@ -1,0 +1,1 @@
+/Users/runner/work/GymApp/GymApp/GymApp/Views/ExercisesView.swift:9:42: error: call to main actor-isolated initializer 'init(service:state:)' in a synchronous nonisolated context

@@ -1,0 +1,9 @@
+Documentos en routine:
+0
+Leer routine (esperado 200): 200
+Editar documento (esperado 403): 403
+Borrar documento (esperado 403): 403
+Crear con campo extra (esperado 403): 403
+Crear sin addedAt (esperado 403): 403
+Crear exerciseId como texto (esperado 403): 403
+Escribir en otra colección (esperado 403): 403
