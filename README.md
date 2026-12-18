@@ -9,7 +9,7 @@ App iOS (SwiftUI, iOS 17+) con MVVM que consulta ejercicios por categoría en la
 | Código | Apellidos y nombres |
 |---|---|
 | I2023306660 | Neyra Jurado, Benjamín Israel |
-| i202505418 | Duani, Italo André |
+| i202505418 | Duany, Italo André |
 
 ## Funcionalidades
 

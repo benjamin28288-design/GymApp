@@ -6,7 +6,12 @@ struct ExercisesView: View {
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
-    init(viewModel: ExercisesViewModel = ExercisesViewModel()) {
+    init() {
+        _viewModel = State(initialValue: ExercisesViewModel())
+    }
+
+    // Para los #Preview con datos de ejemplo.
+    init(viewModel: ExercisesViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
 
