@@ -1,0 +1,44 @@
+name: Compilación rápida (solo ⌘B)
+
+on:
+  push:
+    branches: [ci]
+    paths-ignore: ['ci-results/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 16
+        run: |
+          X=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - name: Compilar GymApp.xcodeproj
+        run: |
+          set -o pipefail
+          xcodebuild -project GymApp.xcodeproj -scheme GymApp -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Guardar resultado
+        if: always()
+        run: |
+          mkdir -p ci-results
+          F=ci-results/fast_${{ matrix.os }}.txt
+          { xcodebuild -version; grep -E "GymApp/GymApp/.*(error|warning):" build.log | sort -u; tail -3 build.log; } > "$F" || true
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f ci-results
+          git commit -m "Compilación rápida ${{ matrix.os }} [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin ci && git push origin HEAD:ci && break; sleep 5; done
